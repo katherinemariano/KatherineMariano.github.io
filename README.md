@@ -1,2 +1,2 @@
-# Katherine-Mariano.github.io
+# KatherineMariano.github.io
 Katherine's Portfolio
