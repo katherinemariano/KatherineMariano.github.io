@@ -63,77 +63,47 @@ async function resize(file){
   image.close();
   return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Cannot resize photo')),'image/jpeg',.88));
 }
-const vaultName='km-editor-v1';
-async function deviceKey(password,salt){
-  const raw=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
-  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},raw,
-    {name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-}
-async function remember(token,password){
-  const salt=crypto.getRandomValues(new Uint8Array(16));
-  const iv=crypto.getRandomValues(new Uint8Array(12));
-  const key=await deviceKey(password,salt);
-  const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(token));
-  localStorage.setItem(vaultName,JSON.stringify({salt:[...salt],iv:[...iv],cipher:[...new Uint8Array(encrypted)]}));
-}
-async function unlock(saved,password){
-  try{
-    const {salt,iv,cipher}=JSON.parse(saved);
-    const key=await deviceKey(password,new Uint8Array(salt));
-    const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(iv)},key,new Uint8Array(cipher));
-    return new TextDecoder().decode(bytes);
-  }catch{throw Error('Could not unlock this browser. Check your password or reset this device.');}
+async function request(action,body={},access=''){
+  const response=await fetch(window.portfolioEndpoint,{
+    method:'POST',headers:{'Content-Type':'application/json',...(access?{Authorization:'Bearer '+access}:{})},
+    redirect:'error',body:JSON.stringify({action,...body})
+  });
+  const result=await response.json();
+  if(!response.ok)throw Error(result.error||'Could not complete the request.');
+  return result;
 }
 function signIn(data){
-  const login=$('login'), button=$('signin');
-  const saved=localStorage.getItem(vaultName);
-  const password=$('password'), repeat=$('confirmPassword');
-  $('setup').hidden=$('repeat').hidden=Boolean(saved);
-  $('key').required=repeat.required=!saved;
-  $('forget').hidden=!saved;
-  $('forget').onclick=()=>{
-    if(confirm('Remove the saved login from this browser? You’ll need a GitHub token to set it up again.')){
-      localStorage.removeItem(vaultName);
-      location.reload();
-    }
-  };
-  if(!saved){
-    password.autocomplete='new-password';
-    password.minLength=12;
-    $('passwordLabel').textContent='Choose a password (12 or more characters)';
-    button.textContent='Set up and sign in';
-  }
+  const login=$('login'),notice=$('notice'),button=$('signin');
+  if(!window.portfolioEndpoint){notice.textContent='Editor setup is pending.';return;}
   button.disabled=false;
   login.onsubmit=async event=>{
     event.preventDefault();
     button.disabled=true;
-    $('notice').textContent='Signing in…';
+    notice.textContent='Please wait…';
     try{
-      const pass=password.value;
-      if(!saved && (pass.length<12 || pass!==repeat.value))throw Error('Use matching passwords of at least 12 characters.');
-      const token=saved?await unlock(saved,pass):$('key').value.trim();
-      const options={headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error'};
-      const account=await fetch('https://api.github.com/user',options);
-      if(!account.ok || (await account.json()).login.toLowerCase()!=='katherinemariano')
-        throw Error('Sign in with a valid token for Katherine’s GitHub account.');
-      const repo=await fetch('https://api.github.com/repos/katherinemariano/KatherineMariano.github.io',options);
-      if(!repo.ok||!(await repo.json()).permissions?.push) throw Error('Check repository access and Contents permissions.');
-      const latest=await fetch('https://api.github.com/repos/katherinemariano/KatherineMariano.github.io/contents/portfolio.json?ref=main',options);
-      if(!latest.ok)throw Error('Could not load the latest portfolio. Try again.');
-      Object.assign(data,decodeIndex(await latest.json()));
-      if(!saved)await remember(token,pass);
+      const password=$('password').value;
+      const result=await request('login',{username:$('username').value,password});
+      Object.assign(data,result.data);
+      try{localStorage.removeItem('km-editor-v1');}catch{}
       $('loginPanel').hidden=true;
       $('studio').hidden=false;
-      editor(data,token);
+      editor(data,result.access);
       $('kind').focus();
-    }catch(error){$('notice').textContent=error.message;}
-    finally{button.disabled=false;login.reset();password.value=repeat.value=$('key').value='';}
+    }catch(e){notice.textContent=e.message;}
+    finally{button.disabled=false;$('password').value='';}
   };
   window.addEventListener('pagehide',()=>{$('studio').hidden=true;});
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 }
-function decodeIndex(file){
-  return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(file.content),c=>c.charCodeAt(0))));
+async function publish(token,data,entry,media){
+  const file=media?await new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result.split(',')[1]);
+    reader.onerror=reject;
+    reader.readAsDataURL(media);
+  }):null;
+  const result=await request('publish',{entry,file,version:data.version},token);
+  Object.assign(data,result.data);
 }
 function editor(data,token){
   $('logout').onclick=()=>{token='';clear();location.reload();};
@@ -144,7 +114,7 @@ function editor(data,token){
     staged=null;media=null;
     if(url) URL.revokeObjectURL(url);
     $('preview').hidden=$('publish').hidden=true;
-    $('key').value='';$('notice').textContent='';
+    $('notice').textContent='';
   }
   function load(){
     clear();
@@ -201,7 +171,7 @@ function editor(data,token){
 
 
     $('save').disabled=true;form.inert=true;$('back').disabled=$('logout').disabled=true;
-    $('notice').textContent='Checking account and publishing…';
+    $('notice').textContent='Publishing…';
     try{
       await publish(token,data,staged,media);
       clear();kind.onchange();
@@ -209,45 +179,6 @@ function editor(data,token){
     }catch(error){$('notice').textContent=error.message;}
     finally{$('save').disabled=false;form.inert=false;$('back').disabled=$('logout').disabled=false;$('notice').focus();}
   };
-}
-async function publish(token,data,entry,media){
-  const repo='/repos/katherinemariano/KatherineMariano.github.io';
-  async function api(path,body,method=body?'POST':'GET'){
-    const response=await fetch('https://api.github.com'+(path==='/user'?'':repo)+path,{
-      method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-      body:body?JSON.stringify(body):undefined,cache:'no-store',redirect:'error'
-    });
-    if(!response.ok) throw Error('GitHub '+response.status+' — '+(await response.json()).message);
-    return response.json();
-  }
-  if((await api('/user')).login.toLowerCase()!=='katherinemariano')throw Error('Use Katherine’s account to publish.');
-  const head=await api('/git/ref/heads/main');
-  const parent=head.object.sha;
-  const base=await api('/git/commits/'+parent);
-  const current=await api('/contents/portfolio.json?ref='+parent);
-  const remote=decodeIndex(current);
-  if(JSON.stringify(remote)!==JSON.stringify(data))throw Error('Published work changed. Copy your draft, then reload before publishing.');
-  const updated=structuredClone(data),tree=[];
-  const item={...entry};
-  if(media){
-    const pdf=item.kind==='resume';
-    const path='assets/media/'+(pdf?'documents/':'photos/')+crypto.randomUUID()+(pdf?'.pdf':'.jpg');
-    const content=await new Promise((resolve,reject)=>{
-      const reader=new FileReader();
-      reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(media);
-    });
-    const blob=await api('/git/blobs',{content,encoding:'base64'});
-    tree.push({path,mode:'100644',type:'blob',sha:blob.sha});
-    if(pdf) updated.resume=path;else item.photo=path;
-  }
-  if(item.kind!=='resume') updated.entries=[item,...updated.entries.filter(e=>e.id!==item.id)];
-  const content=JSON.stringify(updated,null,2);
-  if(new Blob([content]).size>950000) throw Error('Portfolio index needs to be split before adding more content.');
-  tree.push({path:'portfolio.json',mode:'100644',type:'blob',content});
-  const snapshot=await api('/git/trees',{base_tree:base.tree.sha,tree});
-  const commit=await api('/git/commits',{message:'Update portfolio '+item.kind,tree:snapshot.sha,parents:[parent]});
-  await api('/git/refs/heads/main',{sha:commit.sha,force:false},'PATCH');
-  Object.assign(data,updated);
 }
 start().catch(error=>{
   const target=$('notice')||$('feed')||$('pdf');

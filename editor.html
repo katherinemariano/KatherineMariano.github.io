@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Katherine Mariano | Editor</title>
 <link rel="stylesheet" href="assets/css/editorial.css">
-<script defer src="assets/js/portfolio.js?v=password1"></script>
+<script src="assets/js/auth-config.js"></script>
+<script defer src="assets/js/portfolio.js?v=cf1"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -15,23 +16,16 @@
 <small>Private editor</small><h1>Welcome, Katherine.</h1>
 <p>Sign in to manage your writing, photographs and resume.</p>
 <form id="login" method="post">
-<input hidden autocomplete="username" name="username" value="katherinemariano" readonly>
-<div id="setup" hidden>
-<p>Set up this browser once on a personal device. Your password will unlock an encrypted copy of your GitHub token here.</p>
-<label>GitHub token<input id="key" type="password" autocomplete="off" spellcheck="false"></label>
-<details><summary>First time signing in?</summary><p>On Katherine’s GitHub account, <a class="link" target="_blank" rel="noopener" href="https://github.com/settings/personal-access-tokens/new">create a fine-grained token</a>. Select only KatherineMariano.github.io and set Contents to Read and write. Use the token here, never your GitHub password. You can save it in your phone’s password manager.</p></details>
-</div>
-<label><span id="passwordLabel">Password</span><input type="password" id="password" autocomplete="current-password" required></label>
-<label id="repeat" hidden>Confirm password<input type="password" id="confirmPassword" autocomplete="new-password"></label>
+<label>Username<input id="username" autocomplete="username" autocapitalize="none" value="katherinemariano" required></label>
+<label>Password<input type="password" id="password" autocomplete="current-password" required></label>
 <button disabled id="signin">Sign in</button>
 </form>
-<button hidden id="forget">Reset this device</button>
 
 </div>
 <div id="studio" hidden>
 <div class="session"><small>Katherine Mariano</small><button id="logout">Sign out</button></div>
 <h1>Editor</h1>
-<p>Choose what to update. Preview before publishing. Leaving this page clears your session and unsaved changes.</p>
+<p>Choose what to update. Preview before publishing. Sign-in lasts one hour. Leaving this page clears your session and unsaved changes.</p>
 <form id="draft">
 <label>Content type<select id="kind"><option value="writing">Article</option><option value="photography">Photograph</option><option value="resume">Resume PDF</option></select></label>
 <label>Create or edit<select id="existing"><option value="">Create new</option></select></label>

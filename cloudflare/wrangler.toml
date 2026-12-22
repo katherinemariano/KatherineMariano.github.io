@@ -1,0 +1,12 @@
+name = "katherine-portfolio-editor"
+main = "worker.js"
+compatibility_date = "2026-04-01"
+workers_dev = true
+preview_urls = false
+
+[[ratelimits]]
+name = "LOGIN_LIMIT"
+namespace_id = "829374"
+[ratelimits.simple]
+limit = 6
+period = 60
