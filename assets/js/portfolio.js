@@ -106,10 +106,19 @@ async function publish(token,data,entry,media){
   Object.assign(data,result.data);
 }
 function editor(data,token){
-  $('logout').onclick=()=>{token='';clear();location.reload();};
+
   $('back').onclick=()=>{clear();$('draft').scrollIntoView();};
   const kind=$('kind'),existing=$('existing'),form=$('draft'),file=$('upload');
-  let staged,media,url;
+  let staged,media,url,editing=false,dirty=false,previousKind,previousId;
+  function discard(){
+    return !dirty||confirm('Discard your unsaved changes?');
+  }
+  window.addEventListener('beforeunload',event=>{
+    if(dirty){event.preventDefault();event.returnValue='';}
+  });
+  $('logout').onclick=()=>{
+    if(discard()){dirty=false;token='';clear();location.reload();}
+  };
   function clear(){
     staged=null;media=null;
     if(url) URL.revokeObjectURL(url);
@@ -122,7 +131,14 @@ function editor(data,token){
     $('currentPhoto').hidden=!entry?.photo;
     if(entry?.photo) $('currentPhoto').src=entry.photo;
     const photo=kind.value==='photography',pdf=kind.value==='resume';
-    for(const [id,visible,required] of [['existing',!pdf,false],['headline',!pdf,true],['day',!pdf,true],['place',photo,false],['copy',!pdf,true],['upload',pdf||photo,!entry],['altText',photo,true]]){
+    previousKind=kind.value;previousId=existing.value;dirty=false;
+    const missing=editing&&!pdf&&!entry;
+    $('empty').hidden=!missing;
+    $('empty').textContent=photo?'No photographs yet. Use Add to upload one.':'No articles yet. Use Add to write one.';
+    $('fields').hidden=$('fields').disabled=missing;
+    $('remove').hidden=!editing||missing;
+    $('remove').textContent=pdf?'Delete resume':photo?'Delete photograph':'Delete article';
+    for(const [id,visible,required] of [['existing',editing&&!pdf&&!missing,false],['headline',!pdf,true],['day',!pdf,true],['place',photo,false],['copy',!pdf,true],['upload',pdf||photo,!entry],['altText',photo,true]]){
       $(id).parentElement.hidden=!visible;
       $(id).required=visible&&required;
     }
@@ -135,12 +151,42 @@ function editor(data,token){
     $('fileLabel').textContent=pdf?'Public resume PDF (up to 5 MB)':entry?'Replace photo (optional)':'Photo';
     file.value='';file.accept=pdf?'application/pdf':'image/jpeg,image/png,image/webp';
   }
-  kind.onchange=()=>{
-    existing.replaceChildren(new Option('Create new',''));
-    data.entries.filter(e=>e.kind===kind.value).forEach(e=>existing.add(new Option(e.title,e.id)));
+  function populate(){
+    existing.replaceChildren();
+    if(editing) data.entries.filter(e=>e.kind===kind.value).forEach(e=>existing.add(new Option(e.title,e.id)));
     load();
+  }
+  function mode(edit,force=false){
+    if(!force&&(edit===editing||!discard()))return;
+    editing=edit;
+    $('createMode').setAttribute('aria-pressed',String(!edit));
+    $('editMode').setAttribute('aria-pressed',String(edit));
+    $('modeTitle').textContent=edit?'Edit published work':'Add new work';
+    const resume=kind.querySelector('[value="resume"]');
+    resume.hidden=resume.disabled=Boolean(data.resume)!==edit;
+    if(resume.disabled&&kind.value==='resume')kind.value='writing';
+    populate();
+  }
+  $('createMode').onclick=()=>mode(false);
+  $('editMode').onclick=()=>mode(true);
+  kind.onchange=()=>{if(discard())populate();else kind.value=previousKind;};
+  existing.onchange=()=>{if(discard())load();else existing.value=previousId;};
+  form.oninput=e=>{if(e.target!==kind&&e.target!==existing){dirty=true;clear();}};
+  mode(false,true);
+  $('remove').onclick=async()=>{
+    const pdf=kind.value==='resume';
+    const item=pdf?{kind:'resume',title:'resume PDF'}:data.entries.find(e=>e.id===existing.value);
+    if(!editing||!item||!confirm('Delete “'+item.title+'” from the live portfolio? This also discards any edits to it.'))return;
+    form.inert=true;$('publish').inert=true;$('logout').disabled=true;
+    try{
+      const result=await request('delete',{entry:{kind:item.kind,id:item.id},version:data.version},token);
+      Object.assign(data,result.data);
+      if(pdf)delete data.resume;
+      mode(true,true);
+      $('notice').textContent='Deleted. Allow a minute for the website to update.';
+    }catch(error){$('notice').textContent=error.message;}
+    finally{form.inert=false;$('publish').inert=false;$('logout').disabled=false;$('notice').focus();}
   };
-  kind.onchange();existing.onchange=load;form.oninput=clear;
   form.onsubmit=async event=>{
     event.preventDefault();clear();
     const preview=$('preview'),pdf=kind.value==='resume';
@@ -174,7 +220,7 @@ function editor(data,token){
     $('notice').textContent='Publishing…';
     try{
       await publish(token,data,staged,media);
-      clear();kind.onchange();
+      mode(editing,true);
       $('notice').textContent='Published to GitHub. Allow a minute for the website to update.';
     }catch(error){$('notice').textContent=error.message;}
     finally{$('save').disabled=false;form.inert=false;$('back').disabled=$('logout').disabled=false;$('notice').focus();}
@@ -204,6 +250,7 @@ function rotatePhotos(entries){
     index = (index+1)%photos.length;
     try{
       await Promise.all(next.map(img=>img.decode()));
+      if(!timer)return;
       frames.forEach((frame,i)=>{
         const previous = frame.lastElementChild;
         frame.append(next[i]);
@@ -230,7 +277,9 @@ function rotatePhotos(entries){
   function play(enabled){
     clearInterval(timer);
     timer=enabled?setInterval(advance,6000):null;
-    button.textContent=enabled?'Pause slideshow':'Play slideshow';
+    button.title=enabled?'Pause slideshow':'Play slideshow';
+    button.setAttribute('aria-label',button.title);
+    button.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="'+(enabled?'M6 4h4v16H6zM14 4h4v16h-4z':'M7 3v18l15-9z')+'"/></svg>';
   }
   button.onclick=()=>play(!timer);
   play(!matchMedia('(prefers-reduced-motion: reduce)').matches);

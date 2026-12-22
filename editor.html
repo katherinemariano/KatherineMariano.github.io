@@ -6,7 +6,7 @@
 <title>Katherine Mariano | Editor</title>
 <link rel="stylesheet" href="assets/css/editorial.css">
 <script src="assets/js/auth-config.js"></script>
-<script defer src="assets/js/portfolio.js?v=cf1"></script>
+<script defer src="assets/js/portfolio.js?v=cf2"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -27,15 +27,20 @@
 <h1>Editor</h1>
 <p>Choose what to update. Preview before publishing. Sign-in lasts one hour. Leaving this page clears your session and unsaved changes.</p>
 <form id="draft">
+<div class="modes" role="group" aria-label="Editor section">
+<button type="button" id="createMode" aria-pressed="true">Add</button>
+<button type="button" id="editMode" aria-pressed="false">Edit</button>
+</div>
+<h2 id="modeTitle">Add new work</h2>
 <label>Content type<select id="kind"><option value="writing">Article</option><option value="photography">Photograph</option><option value="resume">Resume PDF</option></select></label>
-<label>Create or edit<select id="existing"><option value="">Create new</option></select></label>
-<img id="currentPhoto" hidden alt="Current photograph"><label>Title<input id="headline" maxlength="150" required></label>
+<label>Published work<select id="existing"></select></label>
+<p id="empty" hidden></p><fieldset id="fields"><img id="currentPhoto" hidden alt="Current photograph"><label>Title<input id="headline" maxlength="150" required></label>
 <label>Publication date<input type="date" id="day" required></label>
 <label hidden>Location (optional)<input id="place" maxlength="120"></label>
 <label><span id="prompt">Article text</span><textarea id="copy" rows="10" required></textarea></label>
 <label hidden><span id="fileLabel">Photo</span><input type="file" id="upload"></label>
 <label hidden>Image description for screen readers<input id="altText" maxlength="400"></label>
-<button>Preview</button></form>
+<button>Preview</button><button type="button" id="remove" hidden>Delete</button></fieldset></form>
 <section id="preview" hidden></section>
 <div id="publish" hidden><p>Publishing makes this entry and any attached file public on GitHub. Updates may take a minute to appear.</p>
 <button id="back">Keep editing</button><button id="save">Publish to website</button></div>

@@ -40,7 +40,7 @@ export default {
           return reply({error:'Check your username and password.'},401);
         return await handle(env.GITHUB_TOKEN,action,await issue(env));
       }
-      if(!loggedIn||action!=='publish')return reply({error:'Sign in again. Copy any draft before leaving.'},401);
+      if(!loggedIn||!['publish','delete'].includes(action))return reply({error:'Sign in again. Copy any draft before leaving.'},401);
       return await handle(env.GITHUB_TOKEN,action,null,entry,file,version);
     }catch(e){if(e.status)return reply({error:'GitHub returned '+e.status+'. Check portfolio Contents permissions.'},502);return reply({error:'Unable to complete the update. Check the connection and try again.'},502);}
   }
@@ -73,36 +73,48 @@ async function handle(token,action,access,entry,file,version){
   const invalid=()=>reply({error:'Check the entry and attachment.'},400);
   if(!entry||!['writing','photography','resume'].includes(entry.kind))return invalid();
   const updated=structuredClone(remote),tree=[];
-  const item={kind:entry.kind};
-  const valid=(v,n)=>typeof v==='string'&&v.length<=n;
-  if(item.kind!=='resume'){
-    const {id,title,text,day,place,alt}=entry;
-    if(!valid(id,64)||!/^[a-zA-Z0-9-]+$/.test(id)||!valid(title,150)||!title.trim()||!valid(text,150000)||!text.trim()||!valid(day,10)||!/^\d{4}-\d{2}-\d{2}$/.test(day))return invalid();
-    const old=remote.entries.find(e=>e.id===id);
-    if(old&&old.kind!==item.kind)return invalid();
-    Object.assign(item,{id,title,text,day});
-    if(item.kind==='photography'){
-      if(!valid(place,120)||!valid(alt,400)||!alt.trim()||(!file&&!old?.photo))return invalid();
-      Object.assign(item,{place,alt,photo:old?.photo});
-    }else if(file)return invalid();
-  }else if(!file)return invalid();
-  if(file){
-    const pdf=item.kind==='resume';
-    if(!valid(file,7000000))return invalid();
-    const bytes=atob(file);
-    if(bytes.length>5000000||!bytes.startsWith(pdf?'%PDF-':'\xff\xd8\xff'))return invalid();
-    const content=file;
-    const path='assets/media/'+(pdf?'documents/':'photos/')+crypto.randomUUID()+(pdf?'.pdf':'.jpg');
-    const blob=await api('/git/blobs',{content,encoding:'base64'});
-    tree.push({path,mode:'100644',type:'blob',sha:blob.sha});
-    if(pdf) updated.resume=path;else item.photo=path;
+  if(action==='delete'){
+    const pdf=entry.kind==='resume';
+    const target=remote.entries.find(e=>e.id===entry.id&&e.kind===entry.kind);
+    if(pdf?!remote.resume:!target)return invalid();
+    const asset=pdf?remote.resume:target.photo;
+    if(pdf)delete updated.resume;
+    else updated.entries=remote.entries.filter(e=>e.id!==entry.id);
+    if(asset&&/^assets\/media\/(photos|documents)\/[a-zA-Z0-9_-]+\.(jpg|webp|pdf)$/.test(asset)&&!updated.entries.some(e=>e.photo===asset)){
+      tree.push({path:asset,mode:'100644',type:'blob',sha:null});
+    }
+  }else{
+    const item={kind:entry.kind};
+    const valid=(v,n)=>typeof v==='string'&&v.length<=n;
+    if(item.kind!=='resume'){
+      const {id,title,text,day,place,alt}=entry;
+      if(!valid(id,64)||!/^[a-zA-Z0-9-]+$/.test(id)||!valid(title,150)||!title.trim()||!valid(text,150000)||!text.trim()||!valid(day,10)||!/^\d{4}-\d{2}-\d{2}$/.test(day))return invalid();
+      const old=remote.entries.find(e=>e.id===id);
+      if(old&&old.kind!==item.kind)return invalid();
+      Object.assign(item,{id,title,text,day});
+      if(item.kind==='photography'){
+        if(!valid(place,120)||!valid(alt,400)||!alt.trim()||(!file&&!old?.photo))return invalid();
+        Object.assign(item,{place,alt,photo:old?.photo});
+      }else if(file)return invalid();
+    }else if(!file)return invalid();
+    if(file){
+      const pdf=item.kind==='resume';
+      if(!valid(file,7000000))return invalid();
+      const bytes=atob(file);
+      if(bytes.length>5000000||!bytes.startsWith(pdf?'%PDF-':'\xff\xd8\xff'))return invalid();
+      const content=file;
+      const path='assets/media/'+(pdf?'documents/':'photos/')+crypto.randomUUID()+(pdf?'.pdf':'.jpg');
+      const blob=await api('/git/blobs',{content,encoding:'base64'});
+      tree.push({path,mode:'100644',type:'blob',sha:blob.sha});
+      if(pdf) updated.resume=path;else item.photo=path;
+    }
+    if(item.kind!=='resume') updated.entries=[item,...updated.entries.filter(e=>e.id!==item.id)];
   }
-  if(item.kind!=='resume') updated.entries=[item,...updated.entries.filter(e=>e.id!==item.id)];
   const content=JSON.stringify(updated,null,2);
   if(new Blob([content]).size>950000) throw Error('Portfolio index needs to be split before adding more content.');
   tree.push({path:'portfolio.json',mode:'100644',type:'blob',content});
   const snapshot=await api('/git/trees',{base_tree:base.tree.sha,tree});
-  const commit=await api('/git/commits',{message:'Update portfolio '+item.kind,tree:snapshot.sha,parents:[parent]});
+  const commit=await api('/git/commits',{message:action+' portfolio '+entry.kind,tree:snapshot.sha,parents:[parent]});
   await api('/git/refs/heads/main',{sha:commit.sha,force:false},'PATCH');
   return reply({data:{...updated,version:snapshot.tree.find(e=>e.path==='portfolio.json').sha}});
 }

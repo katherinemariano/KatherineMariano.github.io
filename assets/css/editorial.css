@@ -105,3 +105,12 @@ button:disabled{opacity:.6}
  footer{margin-top:40px}
 }
 @media(max-width:360px){header nav{font-size:12px}}
+
+.modes{display:flex;gap:6px;background:#eee6dd;padding:5px;border-radius:10px;margin:28px 0}
+.modes button{flex:1;margin:0;background:transparent;color:#752d40}
+.modes button[aria-pressed=true]{background:#752d40;color:white}
+#fields{border:0;padding:0;margin:0;min-width:0}
+#remove{background:transparent;color:#94273b;border:1px solid;margin-top:24px}
+button.rotation-control{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid #c3a8a5;border-radius:50%;color:#752d40}
+button.rotation-control:hover{background:#eee6dd}
+.rotation-control svg{width:20px}
