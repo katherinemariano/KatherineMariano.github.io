@@ -41,15 +41,26 @@ async function start(){
     feed.replaceChildren();
     const kind=feed.dataset.kind;
     const items=data.entries.filter(e=>kind==='index'||e.kind===kind).sort((a,b)=>b.day.localeCompare(a.day));
+    if(kind==='index'){
+      for(const category of ['photography','writing']){
+        const latest=items.filter(item=>item.kind===category).slice(0,3);
+        if(!latest.length)continue;
+        const section=add(feed,'section');
+        const label=category==='photography'?'Latest photography':'Latest writing';
+        section.setAttribute('aria-label',label);
+        add(section,'small',label);
+        const list=add(section,'div');
+        if(category==='photography')list.className='gallery';
+        latest.forEach(item=>render(list,item,false));
+      }
+      return;
+    }
     const selected=items.find(e=>e.id===location.hash.slice(1));
     feed.classList.toggle('gallery',!selected && items.length>0 && items.every(e=>e.kind==='photography'));
     if(selected){
       add(feed,'a','← Back to collection').href=kind+'.html';
       render(feed,selected,true);
       feed.scrollIntoView();
-    }else if(kind==='index'){
-      if(items.length)add(feed,'small','Latest work');
-      items.slice(0,3).forEach(e=>render(feed,e,false));
     }else items.forEach(e=>render(feed,e,false));
   }
   show();window.addEventListener('hashchange',show);
