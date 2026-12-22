@@ -42,7 +42,7 @@ export default {
       }
       if(!loggedIn||action!=='publish')return reply({error:'Sign in again. Copy any draft before leaving.'},401);
       return await handle(env.GITHUB_TOKEN,action,null,entry,file,version);
-    }catch{return reply({error:'Unable to complete the update. Check the connection and try again.'},502);}
+    }catch(e){if(e.status)return reply({error:'GitHub returned '+e.status+'. Check portfolio Contents permissions.'},502);return reply({error:'Unable to complete the update. Check the connection and try again.'},502);}
   }
 };
 function decodeIndex(file){
@@ -53,10 +53,14 @@ async function handle(token,action,access,entry,file,version){
   async function api(path,body,method=body?'POST':'GET'){
     const response=await fetch('https://api.github.com'+repo+path,{
       method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','User-Agent':'KatherinePortfolio'},
-      body:body?JSON.stringify(body):undefined,cache:'no-store',redirect:'error'
+      body:body?JSON.stringify(body):undefined,redirect:'manual'
     });
-    if(!response.ok) throw Error('GitHub '+response.status+' — '+(await response.json()).message);
+    if(!response.ok) throw Object.assign(new Error('GitHub'),{status:response.status});
     return response.json();
+  }
+  if(action==='login'){
+    const current=await api('/contents/portfolio.json?ref=main');
+    return reply({access,data:{...decodeIndex(current),version:current.sha}});
   }
   const head=await api('/git/ref/heads/main');
   const parent=head.object.sha;
@@ -64,7 +68,7 @@ async function handle(token,action,access,entry,file,version){
   const current=await api('/contents/portfolio.json?ref='+parent);
   const remote=decodeIndex(current);
 
-  if(action==='login')return reply({access,data:{...remote,version:current.sha}});
+
   if(current.sha!==version)return reply({error:'The portfolio changed. Copy your draft and reload.'},409);
   const invalid=()=>reply({error:'Check the entry and attachment.'},400);
   if(!entry||!['writing','photography','resume'].includes(entry.kind))return invalid();
