@@ -91,6 +91,8 @@ async function handle(token,action,access,entry,file,version){
       if(!valid(id,64)||!/^[a-zA-Z0-9-]+$/.test(id)||!valid(title,150)||!title.trim()||!valid(text,150000)||!text.trim()||!valid(day,10)||!/^\d{4}-\d{2}-\d{2}$/.test(day))return invalid();
       const old=remote.entries.find(e=>e.id===id);
       if(old&&old.kind!==item.kind)return invalid();
+      // Edits retain publication order. Older imports have only a date.
+      item.publishedAt=old ? (old.publishedAt || old.day) : new Date().toISOString();
       Object.assign(item,{id,title,text,day});
       if(item.kind==='photography'){
         if(!valid(place,120)||!valid(alt,400)||!alt.trim()||(!file&&!old?.photo))return invalid();
@@ -108,7 +110,11 @@ async function handle(token,action,access,entry,file,version){
       tree.push({path,mode:'100644',type:'blob',sha:blob.sha});
       if(pdf) updated.resume=path;else item.photo=path;
     }
-    if(item.kind!=='resume') updated.entries=[item,...updated.entries.filter(e=>e.id!==item.id)];
+    if(item.kind!=='resume'){
+      const position=updated.entries.findIndex(e=>e.id===item.id);
+      if(position<0)updated.entries.unshift(item);
+      else updated.entries[position]=item;
+    }
   }
   const content=JSON.stringify(updated,null,2);
   if(new Blob([content]).size>950000) throw Error('Portfolio index needs to be split before adding more content.');

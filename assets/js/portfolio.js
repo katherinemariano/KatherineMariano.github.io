@@ -40,9 +40,11 @@ async function start(){
   function show(){
     feed.replaceChildren();
     const kind=feed.dataset.kind;
-    const items=data.entries.filter(e=>kind==='index'||e.kind===kind).sort((a,b)=>b.day.localeCompare(a.day));
+    const items=data.entries.filter(e=>kind==='index'||e.kind===kind);
+    const orderKey=item=>kind==='index' ? (item.publishedAt || item.day) : item.day;
+    items.sort((a,b)=>orderKey(b).localeCompare(orderKey(a)));
     if(kind==='index'){
-      for(const category of ['photography','writing']){
+      for(const category of new Set(items.map(item=>item.kind))){
         const latest=items.filter(item=>item.kind===category).slice(0,3);
         if(!latest.length)continue;
         const section=add(feed,'section');
