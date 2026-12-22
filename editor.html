@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Katherine Mariano | Editor</title>
+<link rel="stylesheet" href="assets/css/editorial.css">
+<script defer src="assets/js/portfolio.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><a class="name" href="index.html">Katherine Mariano<i>.</i></a>
+<nav aria-label="Main"><a href="index.html">Home</a><a href="writing.html">Writing</a><a href="photography.html">Photography</a><a href="about.html">About</a><a href="resume.html">Resume</a></nav></header>
+<main id="main"><section class="desk"><small>Katherine Mariano / Editor</small><h1>Studio</h1>
+<p>Preview drafts here. Only published work goes on the site. Unsaved drafts disappear when you leave.</p>
+<form id="draft">
+<label>New entry<select id="kind"><option value="writing">Article</option><option value="photography">Photograph</option><option value="resume">Resume PDF</option></select></label>
+<label>Published entries<select id="existing"><option value="">Create new</option></select></label>
+<label>Title<input id="headline" maxlength="150" required></label>
+<label>Publication date<input type="date" id="day" required></label>
+<label hidden>Location (optional)<input id="place" maxlength="120"></label>
+<label><span id="prompt">Article text</span><textarea id="copy" rows="10" required></textarea></label>
+<label hidden><span id="fileLabel">Photo</span><input type="file" id="upload"></label>
+<label hidden>Image description for screen readers<input id="altText" maxlength="400"></label>
+<button>Preview</button></form>
+<section id="preview" hidden></section>
+<div id="publish" hidden><p>Publishing makes this entry and any attached file public on GitHub. Updates may take a minute to appear.</p>
+<label>GitHub token for katherinemariano<input type="password" autocomplete="off" id="key"></label>
+<details><summary>How to publish</summary><p>Sign in as Katherine and <a class="link" target="_blank" rel="noopener" href="https://github.com/settings/personal-access-tokens/new">create a fine-grained token</a>. Choose only KatherineMariano.github.io and give Contents read and write access. Paste it here for this publish only. Keep it private.</p></details>
+<button id="save">Publish to website</button></div>
+<p role="status" id="notice"></p></section>
+</main>
+<footer><a href="editor.html">Editor</a><span>© Katherine Mariano</span><a href="#main">Back to top ↑</a></footer>
+</body></html>
