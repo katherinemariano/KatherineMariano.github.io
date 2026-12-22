@@ -16,7 +16,7 @@ function render(parent,item,full){
     const a=full?body:add(body,'a');
     if(!full) a.href=href;
     const img=add(a,'img');
-    img.src=item.photo; img.alt=item.alt;
+    img.src=item.photo; img.alt=item.alt?.trim() || item.title;
     if(!full){img.className='thumb';img.loading='lazy';}
   }
   const title=add(body,'h2');
@@ -151,7 +151,7 @@ function editor(data,token){
     $('fields').hidden=$('fields').disabled=missing;
     $('remove').hidden=!editing||missing;
     $('remove').textContent=pdf?'Delete resume':photo?'Delete photograph':'Delete article';
-    for(const [id,visible,required] of [['existing',editing&&!pdf&&!missing,false],['headline',!pdf,true],['day',!pdf,true],['place',photo,false],['copy',!pdf,true],['upload',pdf||photo,!entry],['altText',photo,true]]){
+    for(const [id,visible,required] of [['existing',editing&&!pdf&&!missing,false],['headline',!pdf,true],['day',!pdf,true],['place',photo,false],['copy',!pdf,true],['upload',pdf||photo,!entry],['altText',photo,false]]){
       $(id).parentElement.hidden=!visible;
       $(id).required=visible&&required;
     }

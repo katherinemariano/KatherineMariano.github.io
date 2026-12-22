@@ -87,7 +87,7 @@ async function handle(token,action,access,entry,file,version){
     const item={kind:entry.kind};
     const valid=(v,n)=>typeof v==='string'&&v.length<=n;
     if(item.kind!=='resume'){
-      const {id,title,text,day,place,alt}=entry;
+      const {id,title,text,day,place,alt=''}=entry;
       if(!valid(id,64)||!/^[a-zA-Z0-9-]+$/.test(id)||!valid(title,150)||!title.trim()||!valid(text,150000)||!text.trim()||!valid(day,10)||!/^\d{4}-\d{2}-\d{2}$/.test(day))return invalid();
       const old=remote.entries.find(e=>e.id===id);
       if(old&&old.kind!==item.kind)return invalid();
@@ -95,7 +95,7 @@ async function handle(token,action,access,entry,file,version){
       item.publishedAt=old ? (old.publishedAt || old.day) : new Date().toISOString();
       Object.assign(item,{id,title,text,day});
       if(item.kind==='photography'){
-        if(!valid(place,120)||!valid(alt,400)||!alt.trim()||(!file&&!old?.photo))return invalid();
+        if(!valid(place,120)||!valid(alt,400)||(!file&&!old?.photo))return invalid();
         Object.assign(item,{place,alt,photo:old?.photo});
       }else if(file)return invalid();
     }else if(!file)return invalid();
