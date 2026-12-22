@@ -114,3 +114,34 @@ button:disabled{opacity:.6}
 button.rotation-control{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid #c3a8a5;border-radius:50%;color:#752d40}
 button.rotation-control:hover{background:#eee6dd}
 .rotation-control svg{width:20px}
+
+/* Keep photo movement inside the frame and preserve slideshow fades. */
+a:has(> .thumb){display:block;overflow:hidden;margin:20px 0}
+.gallery a:has(> .thumb){margin:0 0 16px}
+a > img.thumb{margin:0}
+:where(a,button,input,textarea,select):focus-visible{outline:3px solid #983f53;outline-offset:4px}
+a{transition:color .18s ease}
+button{transition:background-color .18s,color .18s,box-shadow .18s,transform .18s}
+button:disabled{cursor:default}
+@media (hover:hover) and (pointer:fine){
+  a:hover,.pair a:focus-visible{color:#852e46}
+  .pair a:hover{text-decoration:none}
+  button:enabled:hover{background:#572032;color:white;box-shadow:0 5px 12px #5120312b}
+  .modes button[aria-pressed=false]:hover,#back:hover,#logout:hover{background:#f2dfe1;color:#632239}
+  #remove:hover{background:#94273b;color:white}
+  .portrait:hover{filter:drop-shadow(0 6px 9px #52273624)}
+  .story img:hover,#currentPhoto:hover{filter:brightness(1.04)}
+}
+@media (prefers-reduced-motion:no-preference){
+  .rotation img{transition:opacity .8s ease,transform .42s ease}
+  .thumb,.portrait,.story img,#currentPhoto{transition:transform .42s ease,filter .3s ease}
+  a:focus-visible .thumb,a:focus-visible .rotation img{transform:scale(1.04)}
+  @media (hover:hover) and (pointer:fine){
+    .rotation:hover img,.pair a:hover img,a:hover .thumb{transform:scale(1.04)}
+    .portrait:hover{transform:translateY(-3px)}
+    button:enabled:hover{transform:translateY(-2px)}
+  }
+  button:enabled:active{transform:scale(.97)}
+}
+button:enabled:active,a:active img{filter:brightness(.88)}
+@media (prefers-reduced-motion:reduce){button,a{transition:none}}
