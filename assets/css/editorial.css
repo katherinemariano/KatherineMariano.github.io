@@ -78,3 +78,30 @@ button:disabled{opacity:.6}
 .rotation-control{margin:14px 0 0 auto;background:none;color:#792e42;padding:6px 0;font-size:14px;text-decoration:underline;text-underline-offset:4px}
 .intro:has(.rotation){padding-bottom:12px}
 @media(prefers-reduced-motion:reduce){.rotation img{transition:none}}
+
+#loginPanel{max-width:510px;margin:auto}
+#loginPanel h1,.desk h1{font-size:clamp(40px,7vw,62px)}
+.desk button,.desk input,.desk select,.desk textarea{min-height:46px;min-width:0;max-width:100%;font-size:16px;border-radius:6px}
+.desk summary{padding:18px 0;color:#752d40;cursor:pointer}
+.session{display:flex;align-items:center;justify-content:space-between}
+#logout,#back{background:transparent;color:#752d40;border:1px solid}
+#currentPhoto{width:130px;max-height:180px;object-fit:contain}
+#notice:not(:empty){padding:16px;border-left:3px solid #752d40;background:#efe6df}
+#preview .story{margin:20px 0}
+#preview img{max-height:60vh;object-fit:contain}
+#publish button{display:inline-block;margin-right:8px}
+@media(max-width:760px){
+ header{padding:18px 0 8px;gap:8px}
+ header nav{gap:0;justify-content:space-between;flex-wrap:wrap}
+ header nav a,footer a,.rotation-control{display:inline-flex;min-height:44px;align-items:center}
+ .desk{margin:32px auto}
+ .desk button:not(#logout){width:100%;margin-right:0}
+ .desk textarea{min-height:200px}
+ .desk input[type=date]{appearance:none}
+ .desk input[type=file]{padding:9px 4px}
+ .intro,.pair,.portrait-hero{grid-template-columns:minmax(0,1fr)}
+ .intro h1{font-size:min(13vw,64px)}
+ .story h2,.gallery h2{overflow-wrap:anywhere}
+ footer{margin-top:40px}
+}
+@media(max-width:360px){header nav{font-size:12px}}

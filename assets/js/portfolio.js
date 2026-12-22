@@ -34,7 +34,7 @@ async function start(){
     data=await response.json();
   }
   if($('pdf') && data.resume) add($('pdf'),'a','View resume PDF ↗').href=data.resume;
-  if($('draft')) editor(data);
+  if($('draft')) signIn(data);
   if(!feed)return;
   rotatePhotos(data.entries);
   function show(){
@@ -61,9 +61,42 @@ async function resize(file){
   canvas.width=Math.round(image.width*scale);canvas.height=Math.round(image.height*scale);
   canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
   image.close();
-  return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Cannot resize photo')),'image/webp',.88));
+  return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Cannot resize photo')),'image/jpeg',.88));
 }
-function editor(data){
+function signIn(data){
+  const login=$('login'), button=$('signin');
+  button.disabled=false;
+  login.onsubmit=async event=>{
+    event.preventDefault();
+    button.disabled=true;
+    $('notice').textContent='Signing in…';
+    const token=$('key').value.trim();
+    try{
+      const options={headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error'};
+      const account=await fetch('https://api.github.com/user',options);
+      if(!account.ok || (await account.json()).login.toLowerCase()!=='katherinemariano')
+        throw Error('Sign in with a valid token for Katherine’s GitHub account.');
+      const repo=await fetch('https://api.github.com/repos/katherinemariano/KatherineMariano.github.io',options);
+      if(!repo.ok||!(await repo.json()).permissions?.push) throw Error('Check repository access and Contents permissions.');
+      const latest=await fetch('https://api.github.com/repos/katherinemariano/KatherineMariano.github.io/contents/portfolio.json?ref=main',options);
+      if(!latest.ok)throw Error('Could not load the latest portfolio. Try again.');
+      Object.assign(data,decodeIndex(await latest.json()));
+      $('loginPanel').hidden=true;
+      $('studio').hidden=false;
+      editor(data,token);
+      $('kind').focus();
+    }catch(error){$('notice').textContent=error.message;}
+    finally{button.disabled=false;$('key').value='';}
+  };
+  window.addEventListener('pagehide',()=>{$('studio').hidden=true;});
+  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+}
+function decodeIndex(file){
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(file.content),c=>c.charCodeAt(0))));
+}
+function editor(data,token){
+  $('logout').onclick=()=>{token='';clear();location.reload();};
+  $('back').onclick=()=>{clear();$('draft').scrollIntoView();};
   const kind=$('kind'),existing=$('existing'),form=$('draft'),file=$('upload');
   let staged,media,url;
   function clear(){
@@ -75,6 +108,8 @@ function editor(data){
   function load(){
     clear();
     const entry=data.entries.find(e=>e.id===existing.value);
+    $('currentPhoto').hidden=!entry?.photo;
+    if(entry?.photo) $('currentPhoto').src=entry.photo;
     const photo=kind.value==='photography',pdf=kind.value==='resume';
     for(const [id,visible,required] of [['existing',!pdf,false],['headline',!pdf,true],['day',!pdf,true],['place',photo,false],['copy',!pdf,true],['upload',pdf||photo,!entry],['altText',photo,true]]){
       $(id).parentElement.hidden=!visible;
@@ -103,7 +138,7 @@ function editor(data){
       const f=file.files[0];
       if(f){
         if(pdf&&(f.size>5000000||await f.slice(0,5).text()!=='%PDF-'))throw Error('Choose a PDF under 5 MB.');
-        media=pdf?f:await resize(f);
+        media=pdf?f:await resize(f).catch(()=>{throw Error('This photo could not be opened. Choose a JPEG, PNG or WebP image.');});
         url=URL.createObjectURL(media);
       }
       if(pdf){
@@ -122,16 +157,16 @@ function editor(data){
     }catch(error){$('notice').textContent=error.message;}
   };
   $('save').onclick=async()=>{
-    const token=$('key').value.trim();$('key').value='';
-    if(!token){$('notice').textContent='Enter Katherine’s GitHub token.';return;}
-    $('save').disabled=true;form.inert=true;
+
+
+    $('save').disabled=true;form.inert=true;$('back').disabled=$('logout').disabled=true;
     $('notice').textContent='Checking account and publishing…';
     try{
       await publish(token,data,staged,media);
-      clear();form.reset();kind.onchange();
+      clear();kind.onchange();
       $('notice').textContent='Published to GitHub. Allow a minute for the website to update.';
     }catch(error){$('notice').textContent=error.message;}
-    finally{$('save').disabled=false;form.inert=false;}
+    finally{$('save').disabled=false;form.inert=false;$('back').disabled=$('logout').disabled=false;$('notice').focus();}
   };
 }
 async function publish(token,data,entry,media){
@@ -149,13 +184,13 @@ async function publish(token,data,entry,media){
   const parent=head.object.sha;
   const base=await api('/git/commits/'+parent);
   const current=await api('/contents/portfolio.json?ref='+parent);
-  const remote=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(current.content),c=>c.charCodeAt(0))));
+  const remote=decodeIndex(current);
   if(JSON.stringify(remote)!==JSON.stringify(data))throw Error('Published work changed. Copy your draft, then reload before publishing.');
   const updated=structuredClone(data),tree=[];
   const item={...entry};
   if(media){
     const pdf=item.kind==='resume';
-    const path='assets/media/'+(pdf?'documents/':'photos/')+crypto.randomUUID()+(pdf?'.pdf':'.webp');
+    const path='assets/media/'+(pdf?'documents/':'photos/')+crypto.randomUUID()+(pdf?'.pdf':'.jpg');
     const content=await new Promise((resolve,reject)=>{
       const reader=new FileReader();
       reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(media);
