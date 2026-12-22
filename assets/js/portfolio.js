@@ -63,15 +63,55 @@ async function resize(file){
   image.close();
   return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Cannot resize photo')),'image/jpeg',.88));
 }
+const vaultName='km-editor-v1';
+async function deviceKey(password,salt){
+  const raw=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},raw,
+    {name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function remember(token,password){
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const key=await deviceKey(password,salt);
+  const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(token));
+  localStorage.setItem(vaultName,JSON.stringify({salt:[...salt],iv:[...iv],cipher:[...new Uint8Array(encrypted)]}));
+}
+async function unlock(saved,password){
+  try{
+    const {salt,iv,cipher}=JSON.parse(saved);
+    const key=await deviceKey(password,new Uint8Array(salt));
+    const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(iv)},key,new Uint8Array(cipher));
+    return new TextDecoder().decode(bytes);
+  }catch{throw Error('Could not unlock this browser. Check your password or reset this device.');}
+}
 function signIn(data){
   const login=$('login'), button=$('signin');
+  const saved=localStorage.getItem(vaultName);
+  const password=$('password'), repeat=$('confirmPassword');
+  $('setup').hidden=$('repeat').hidden=Boolean(saved);
+  $('key').required=repeat.required=!saved;
+  $('forget').hidden=!saved;
+  $('forget').onclick=()=>{
+    if(confirm('Remove the saved login from this browser? You’ll need a GitHub token to set it up again.')){
+      localStorage.removeItem(vaultName);
+      location.reload();
+    }
+  };
+  if(!saved){
+    password.autocomplete='new-password';
+    password.minLength=12;
+    $('passwordLabel').textContent='Choose a password (12 or more characters)';
+    button.textContent='Set up and sign in';
+  }
   button.disabled=false;
   login.onsubmit=async event=>{
     event.preventDefault();
     button.disabled=true;
     $('notice').textContent='Signing in…';
-    const token=$('key').value.trim();
     try{
+      const pass=password.value;
+      if(!saved && (pass.length<12 || pass!==repeat.value))throw Error('Use matching passwords of at least 12 characters.');
+      const token=saved?await unlock(saved,pass):$('key').value.trim();
       const options={headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error'};
       const account=await fetch('https://api.github.com/user',options);
       if(!account.ok || (await account.json()).login.toLowerCase()!=='katherinemariano')
@@ -81,12 +121,13 @@ function signIn(data){
       const latest=await fetch('https://api.github.com/repos/katherinemariano/KatherineMariano.github.io/contents/portfolio.json?ref=main',options);
       if(!latest.ok)throw Error('Could not load the latest portfolio. Try again.');
       Object.assign(data,decodeIndex(await latest.json()));
+      if(!saved)await remember(token,pass);
       $('loginPanel').hidden=true;
       $('studio').hidden=false;
       editor(data,token);
       $('kind').focus();
     }catch(error){$('notice').textContent=error.message;}
-    finally{button.disabled=false;$('key').value='';}
+    finally{button.disabled=false;login.reset();password.value=repeat.value=$('key').value='';}
   };
   window.addEventListener('pagehide',()=>{$('studio').hidden=true;});
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
