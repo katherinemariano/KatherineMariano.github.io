@@ -36,6 +36,7 @@ async function start(){
   if($('pdf') && data.resume) add($('pdf'),'a','View resume PDF ↗').href=data.resume;
   if($('draft')) editor(data);
   if(!feed)return;
+  rotatePhotos(data.entries);
   function show(){
     feed.replaceChildren();
     const kind=feed.dataset.kind;
@@ -176,3 +177,54 @@ start().catch(error=>{
   const target=$('notice')||$('feed')||$('pdf');
   if(target)target.textContent=error.message;
 });
+
+function rotatePhotos(entries){
+  const frames = [...document.querySelectorAll('.rotation')];
+  const photos = [...new Set(entries.filter(e=>e.kind==='photography' && e.photo).map(e=>e.photo))];
+  if(!frames.length || !photos.length) return;
+  let index = Math.floor(Math.random()*photos.length);
+  let timer;
+  let busy = false;
+  async function advance(){
+    if(busy || document.hidden) return;
+    busy = true;
+    const next = frames.map((frame,i)=>{
+      const img = new Image();
+      img.alt = '';
+      img.src = photos[(index + Math.floor(i*photos.length/frames.length)) % photos.length];
+      return img;
+    });
+    index = (index+1)%photos.length;
+    try{
+      await Promise.all(next.map(img=>img.decode()));
+      frames.forEach((frame,i)=>{
+        const previous = frame.lastElementChild;
+        frame.append(next[i]);
+        requestAnimationFrame(()=>requestAnimationFrame(()=>{
+          next[i].classList.add('current');
+          if(previous) setTimeout(()=>previous.remove(),900);
+        }));
+      });
+    }catch(error){console.warn('Skipping unavailable gallery image',error);}
+    finally{busy=false;}
+  }
+  frames.forEach((frame,i)=>{
+    const img = add(frame,'img');
+    img.alt = '';
+    img.className = 'current';
+    img.src = photos[(index + Math.floor(i*photos.length/frames.length)) % photos.length];
+  });
+  index = (index+1)%photos.length;
+  if(photos.length<2) return;
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='rotation-control';
+  frames[0].closest('section').after(button);
+  function play(enabled){
+    clearInterval(timer);
+    timer=enabled?setInterval(advance,6000):null;
+    button.textContent=enabled?'Pause slideshow':'Play slideshow';
+  }
+  button.onclick=()=>play(!timer);
+  play(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
